@@ -1,6 +1,6 @@
 # Troubleshooting DNS - Situation 2
 
-**Auteur :** <!-- ton nom -->
+**Auteur :** Bauduin Maxime
 **Date :** 27/11/2026
 **Exercice :** situation 2
 **Usage des IAGs :** oui, voir le compte-rendu à la fin du rapport.
@@ -13,7 +13,7 @@
 
 Le réseau est celui des TPs (woodytoys.lab) :
 
-![[Topologie](https://claude.ai/chat/images/1-topologie.png)](images/1-topologie.png)
+![[Topologie](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/1-topologie.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/1-topologie.png)
 
 - dhcp : 192.168.0.1 (isc-dhcp-server)
 - resolver : 192.168.0.2 (BIND), c'est le DNS que les clients utilisent
@@ -44,7 +44,7 @@ Normalement le directeur devrait pouvoir accéder aux noms de l'entreprise et à
 
 Ce que j'attends : une IP entre .10 et .100, la route par défaut vers 192.168.0.254 et nameserver 192.168.0.2.
 
-![[Config client](https://claude.ai/chat/images/2.1-config-client.png)](images/2.1-config-client.png)
+![[Config client](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.1-config-client.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.1-config-client.png)
 
 Le client a bien une IP (192.168.0.12, le .10 vient d'un premier essai de dhclient), la route par défaut passe par le router et il utilise bien le resolver 192.168.0.2. Donc le client est bien configuré, le problème n'est pas là.
 
@@ -52,7 +52,7 @@ Le client a bien une IP (192.168.0.12, le .10 vient d'un premier essai de dhclie
 
 J'ai pingé le resolver, soa et 8.8.8.8 (une IP et pas un nom pour ne pas utiliser le DNS). Normalement tout doit répondre.
 
-![[Ping](https://claude.ai/chat/images/2.2-ping.png)](images/2.2-ping.png)
+![[Ping](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.2-ping.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.2-ping.png)
 
 Tout répond. Le premier ping vers 8.8.8.8 ne marchait pas parce que je n'avais pas encore activé le NAT sur le router, ça n'a rien à voir avec le bug. Le réseau fonctionne, donc le problème vient sûrement du DNS. Je remarque aussi que soa répond au ping.
 
@@ -62,13 +62,13 @@ J'ai testé un nom Internet et un nom interne. Je regarde le status, la section 
 
 **dig www.google.com**
 
-![[dig google](https://claude.ai/chat/images/2.3a-dig-google-avant.png)](images/2.3a-dig-google-avant.png)
+![[dig google](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.3a-dig-google-avant.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.3a-dig-google-avant.png)
 
 status NOERROR avec 8 adresses. Donc le resolver fonctionne et va bien sur Internet. J'ai aussi vu que la deuxième fois, le TTL est passé de 300 à 235 et le temps de 72 ms à 1 ms : c'est parce que le resolver avait gardé la réponse dans son cache.
 
 **dig www.woodytoys.lab**
 
-![[dig woodytoys](https://claude.ai/chat/images/2.3b-dig-woodytoys-avant.png)](images/2.3b-dig-woodytoys-avant.png)
+![[dig woodytoys](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.3b-dig-woodytoys-avant.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.3b-dig-woodytoys-avant.png)
 
 Ici j'ai NXDOMAIN, et pas de section ANSWER. Dans la section AUTHORITY on voit `.` et `a.root-servers.net`, donc ce n'est pas soa qui a répondu mais les serveurs racine d'Internet, qui disent que .lab n'existe pas. Seul soa connaît les noms de woodytoys.lab, donc le resolver n'a pas réussi à avoir la réponse de soa.
 
@@ -76,7 +76,7 @@ Ici j'ai NXDOMAIN, et pas de section ANSWER. Dans la section AUTHORITY on voit `
 
 `dig @192.168.0.3 www.woodytoys.lab` pour interroger soa sans passer par le resolver. Normalement je devrais avoir NOERROR avec le flag aa et 192.168.0.4.
 
-![[dig soa](https://claude.ai/chat/images/2.4-dig-soa-direct-avant.png)](images/2.4-dig-soa-direct-avant.png)
+![[dig soa](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.4-dig-soa-direct-avant.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.4-dig-soa-direct-avant.png)
 
 J'ai "connection refused". La machine soa est là (elle répondait au ping) mais il n'y a rien qui écoute sur le port 53 à cette adresse.
 
@@ -86,19 +86,19 @@ J'ai "connection refused". La machine soa est là (elle répondait au ping) mais
 
 **Sur soa :** normalement named doit écouter sur 192.168.0.3:53.
 
-![[netstat soa](https://claude.ai/chat/images/2.5a-ipa-netstat-soa-avant.png)](images/2.5a-ipa-netstat-soa-avant.png)
+![[netstat soa](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.5a-ipa-netstat-soa-avant.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.5a-ipa-netstat-soa-avant.png)
 
 Avec ip a on voit que soa a bien l'adresse 192.168.0.3 sur eth0. Mais named écoute seulement sur 127.0.0.1:53 (le 953 c'est rndc). Il n'y a pas de 192.168.0.3:53, c'est pour ça que j'avais "connection refused".
 
 J'ai aussi testé `dig @127.0.0.1 www.woodytoys.lab` sur soa :
 
-![[dig soa local](https://claude.ai/chat/images/2.5b-dig-soa-localhost.png)](images/2.5b-dig-soa-localhost.png)
+![[dig soa local](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.5b-dig-soa-localhost.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.5b-dig-soa-localhost.png)
 
 Là ça marche (NOERROR, aa, 192.168.0.4). Donc named marche et la zone est bonne, c'est seulement l'adresse d'écoute qui pose problème.
 
 **Sur resolver, pour comparer :**
 
-![[netstat resolver](https://claude.ai/chat/images/2.5c-netstat-resolver.png)](images/2.5c-netstat-resolver.png)
+![[netstat resolver](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.5c-netstat-resolver.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.5c-netstat-resolver.png)
 
 Le resolver écoute sur 127.0.0.1:53 et aussi sur 192.168.0.2:53, c'est ce que soa devrait faire aussi.
 
@@ -106,7 +106,7 @@ Le resolver écoute sur 127.0.0.1:53 et aussi sur 192.168.0.2:53, c'est ce que s
 
 J'ai vidé le cache du resolver (`rndc flush`), lancé la capture avec le filtre `dns || icmp` et fait `dig www.woodytoys.lab` sur direction. Normalement on devrait voir la question du client, le resolver qui demande à soa, soa qui répond et le resolver qui répond au client.
 
-![[Wireshark avant](https://claude.ai/chat/images/2.6-wireshark-avant.png)](images/2.6-wireshark-avant.png)
+![[Wireshark avant](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.6-wireshark-avant.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.6-wireshark-avant.png)
 
 Ce que je vois :
 - paquet 1 : direction demande www.woodytoys.lab au resolver
@@ -121,17 +121,17 @@ Le paquet 4 confirme que soa n'écoute pas sur 192.168.0.3:53. Comme le refus es
 
 **Lignes "listening" de resolver et soa :**
 
-![[Logs listening](https://claude.ai/chat/images/2.7a-logs-listening-resolver-vs-soa.png)](images/2.7a-logs-listening-resolver-vs-soa.png)
+![[Logs listening](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.7a-logs-listening-resolver-vs-soa.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.7a-logs-listening-resolver-vs-soa.png)
 
 **Log de soa :**
 
-![[Log soa](https://claude.ai/chat/images/2.7b-log-soa.png)](images/2.7b-log-soa.png)
+![[Log soa](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.7b-log-soa.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.7b-log-soa.png)
 
 soa écoute seulement sur `lo, 127.0.0.1#53`, alors que le resolver écoute sur lo et sur eth0 (192.168.0.2). Les zones de soa sont bien chargées (woodytoys.lab et 0.168.192.in-addr.arpa), donc les zones ne sont pas le problème. Les lignes "network unreachable" avec des adresses 2001:... c'est de l'IPv6, qu'il n'y a pas dans le labo.
 
 **Log du resolver :**
 
-![[Log resolver](https://claude.ai/chat/images/2.7c-log-resolver.png)](images/2.7c-log-resolver.png)
+![[Log resolver](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.7c-log-resolver.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/2.7c-log-resolver.png)
 
 On voit `timed out resolving 'www.woodytoys.lab/A/IN': 192.168.0.3#53`, donc le resolver n'arrive pas à avoir la réponse de soa.
 
@@ -154,7 +154,7 @@ L'adresse d'écoute se configure avec `listen-on` dans named.conf, donc je vais 
 
 `grep -n "listen-on" /etc/bind/named.conf` sur soa :
 
-![[Config](https://claude.ai/chat/images/3-config-listen-on.png)](images/3-config-listen-on.png)
+![[Config](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/3-config-listen-on.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/3-config-listen-on.png)
 
 Ligne 8 : `listen-on { 127.0.0.1; };`. Il manque 192.168.0.3, mon hypothèse est confirmée.
 
@@ -172,7 +172,7 @@ Sur soa :
 3. `named-checkconf` pour vérifier la syntaxe (pas de message = ok)
 4. J'ai redémarré named : `pkill named` puis `named -g > /var/log/named.log 2>&1 &`
 
-![[Config corrigée](https://claude.ai/chat/images/4.1-config-corrigee.png)](images/4.1-config-corrigee.png)
+![[Config corrigée](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.1-config-corrigee.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.1-config-corrigee.png)
 
 Sur resolver : `rndc flush` pour vider le cache, sinon il garde le NXDOMAIN en mémoire.
 
@@ -180,25 +180,25 @@ Sur resolver : `rndc flush` pour vider le cache, sinon il garde le NXDOMAIN en m
 
 soa écoute maintenant aussi sur eth0 :
 
-![[Redémarrage](https://claude.ai/chat/images/4.2-redemarrage-soa.png)](images/4.2-redemarrage-soa.png)
+![[Redémarrage](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.2-redemarrage-soa.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.2-redemarrage-soa.png)
 
 <!-- screenshot netstat -tulpn sur soa après correction -->
 
 `dig @192.168.0.3 www.woodytoys.lab` depuis direction : NOERROR avec aa et 192.168.0.4 (avant : connection refused)
 
-![[dig soa après](https://claude.ai/chat/images/4.3-dig-soa-direct-apres.png)](images/4.3-dig-soa-direct-apres.png)
+![[dig soa après](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.3-dig-soa-direct-apres.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.3-dig-soa-direct-apres.png)
 
 `dig www.woodytoys.lab` depuis direction : NOERROR et 192.168.0.4, le problème est réglé.
 
-![[dig woodytoys après](https://claude.ai/chat/images/4.4-dig-woodytoys-apres.png)](images/4.4-dig-woodytoys-apres.png)
+![[dig woodytoys après](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.4-dig-woodytoys-apres.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.4-dig-woodytoys-apres.png)
 
 `dig www.google.com` : ça marche toujours.
 
-![[dig google après](https://claude.ai/chat/images/4.5-dig-google-apres.png)](images/4.5-dig-google-apres.png)
+![[dig google après](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.5-dig-google-apres.png)](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.5-dig-google-apres.png)
 
-[Wireshark après](https://claude.ai/chat/images/4.6-wireshark-apres.png) la correction :
+[Wireshark après](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.6-wireshark-apres.png) la correction :
 
-![Wireshark après](images/4.6-wireshark-apres.png)
+![Wireshark après](https://github.com/maximebauduin2301-tech/Admin-1/raw/main/images/4.6-wireshark-apres.png)
 
 Maintenant le resolver demande à soa (paquet 2) et soa répond avec 192.168.0.4 (paquet 3). Il n'y a plus d'ICMP et plus de requête aux serveurs racine pour woodytoys.lab. Le client reçoit la bonne réponse (paquet 5). Les paquets NS Root c'est le resolver qui redemande les serveurs racine après le flush, et les ARP c'est normal.
 
